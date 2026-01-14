@@ -34,3 +34,10 @@ ml_models/*.pth
 .idea/
 *.swp
 *.swo
+.DS_Store
+.vscode/ # 注意：我们通常应该提交.vscode/settings.json
+__pycache__/
+*.pyc
+venv/
+data/uploads/
+data/processed/
