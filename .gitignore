@@ -1,7 +1,8 @@
 # Python
 __pycache__/
 *.py[cod]
-*.class
+*$py.class
+*.so
 .Python
 build/
 develop-eggs/
@@ -15,29 +16,68 @@ parts/
 sdist/
 var/
 wheels/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
+
 # Virtual Environment
 venv/
-.venv/
+env/
 ENV/
 env.bak/
 venv.bak/
-# Data and Models
-data/uploads/*
-data/processed/*
-ml_models/*.pt
-ml_models/*.pth
+
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
-.DS_Store
-.vscode/ # 注意：我们通常应该提交.vscode/settings.json
-__pycache__/
-*.pyc
-venv/
+*~
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Data files
 data/uploads/
 data/processed/
+!data/videos/test_basketball.mp4  # 只保留测试视频
+
+# Logs
+logs/
+*.log
+
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Test files
+test_*.py
+tests/
+!tests/unit/test_video_processor.py  # 只保留单元测试
+
+# Backup files
+*.backup
+*_backup
+
+# SQL files
+*.sql
+
+# Temporary files
+temp/
+tmp/
