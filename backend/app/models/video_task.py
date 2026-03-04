@@ -44,6 +44,7 @@ class VideoTask(Base):
     processing_config = Column(JSON)
     
     # 时间戳
+    analysis = relationship("VideoAnalysis", back_populates="task", uselist=False, cascade="all, delete-orphan")
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     started_at = Column(DateTime)
@@ -54,8 +55,9 @@ class VideoTask(Base):
     fps = Column(Float)
     
         # 与VideoAnalysis的一对一关系
-    analysis = relationship("VideoAnalysis", back_populates="task", uselist=False, cascade="all, delete-orphan")
-    
+#     analysis = relationship("VideoAnalysis", back_populates="task", uselist=False, cascade="all, delete-orphan")
+    # 🔥 新增：与TrackSummary的一对多关系
+#     track_summaries = relationship("TrackSummary", back_populates="video_task",                                   cascade="all, delete-orphan",     lazy="dynamic")  # 一个视频任务可以有多个轨迹汇总
     # 方便直接访问frames（通过analysis）
     @property
     def frames(self):

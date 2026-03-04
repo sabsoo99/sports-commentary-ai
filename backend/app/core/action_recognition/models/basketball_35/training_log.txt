@@ -1,0 +1,10 @@
+Epoch 1 | Train: loss=0.5850, acc=89.29% | Val: loss=0.5776, acc=100.00% | LR: 0.000100 | Time: 2026-02-11 16:17:04
+Epoch 2 | Train: loss=0.3710, acc=100.00% | Val: loss=0.3843, acc=100.00% | LR: 0.000100 | Time: 2026-02-11 16:17:06
+Epoch 3 | Train: loss=0.2538, acc=100.00% | Val: loss=0.2377, acc=100.00% | LR: 0.000100 | Time: 2026-02-11 16:17:09
+Epoch 4 | Train: loss=0.1311, acc=100.00% | Val: loss=0.1237, acc=100.00% | LR: 0.000100 | Time: 2026-02-11 16:17:11
+Epoch 5 | Train: loss=0.0789, acc=100.00% | Val: loss=0.0555, acc=100.00% | LR: 0.000100 | Time: 2026-02-11 16:17:13
+Epoch 6 | Train: loss=0.0391, acc=100.00% | Val: loss=0.0257, acc=100.00% | LR: 0.000100 | Time: 2026-02-11 16:17:15
+Epoch 7 | Train: loss=0.0199, acc=100.00% | Val: loss=0.0131, acc=100.00% | LR: 0.000050 | Time: 2026-02-11 16:17:18
+Epoch 8 | Train: loss=0.0160, acc=100.00% | Val: loss=0.0095, acc=100.00% | LR: 0.000050 | Time: 2026-02-11 16:17:20
+Epoch 9 | Train: loss=0.0091, acc=100.00% | Val: loss=0.0075, acc=100.00% | LR: 0.000050 | Time: 2026-02-11 16:17:22
+Epoch 10 | Train: loss=0.0093, acc=100.00% | Val: loss=0.0062, acc=100.00% | LR: 0.000050 | Time: 2026-02-11 16:17:25

@@ -1,0 +1,20 @@
+batch_size: 4
+early_stopping: true
+learning_rate: 1.0e-05
+length_penalty: 1.0
+max_input_length: 128
+max_output_length: 64
+model_name: t5-small
+no_repeat_ngram_size: 3
+num_beams: 4
+num_epochs: 5
+num_return_sequences: 1
+prompt_templates:
+  basketball: 'basketball commentary: {action} {players} {context}'
+  defense: 'defensive play: {player} {defense_type}'
+  foul: 'foul called: {player} {foul_type} {penalty}'
+  scoring: score! {player} {team} {points}
+repetition_penalty: 1.2
+temperature: 0.8
+warmup_steps: 500
+weight_decay: 0.01

@@ -11,7 +11,6 @@ from datetime import datetime
 from backend.app.database import get_db
 from backend.app.models.video_task import VideoTask
 from backend.app.models.video_models import VideoAnalysis, VideoFrame
-from backend.app.core.processors.video_processor import VideoProcessor
 from backend.app.config import settings
 import logging
 import shutil
@@ -27,6 +26,7 @@ UPLOAD_DIR = Path(__file__).parent.parent.parent / "data" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)  # 确保目录存在
 
 @router.post("/upload")
+
 async def upload_video(
     file: UploadFile = File(...),
     db: Session = Depends(get_db)
@@ -36,7 +36,8 @@ async def upload_video(
     - 支持格式: mp4, avi, mov, mkv
     - 返回任务ID用于查询进度
     """
-    
+    from backend.app.core.processors.video_processor import VideoProcessor
+
     # 1. 检查文件类型
     allowed_extensions = {'.mp4', '.avi', '.mov', '.mkv'}
     file_ext = Path(file.filename).suffix.lower()
@@ -144,7 +145,6 @@ async def get_task_status(
             raise HTTPException(status_code=404, detail=f"任务 {task_id} 不存在")
         
         # 构建响应
-                # 构建响应
         response = {
             "task_id": str(task.id),
             "status": task.status,
@@ -168,12 +168,14 @@ async def get_task_status(
                 "video_duration": task.analysis.video_duration,
                 "total_frames": task.analysis.total_frames,
                 "analysis_status": task.analysis.analysis_status,
-                "analyzed_at": task.analysis.analyzed_at.isoformat() if task.analysis.analyzed_at else None}
+                "commentary": task.analysis.commentary,  # 🆕 新增commentary字段
+                "analyzed_at": task.analysis.analyzed_at.isoformat() if task.analysis.analyzed_at else None
+            }
         
         return JSONResponse(
-    content=response,
-    media_type="application/json; charset=utf-8"
-)
+            content=response,
+            media_type="application/json; charset=utf-8"
+        )
         
     except ValueError:
         raise HTTPException(status_code=400, detail="任务ID必须是数字")
@@ -312,6 +314,91 @@ async def analyze_video(
         raise HTTPException(status_code=500, detail=f"分析请求失败: {str(e)}")
 
 # 后台处理函数
+
+@router.post("/tasks/{task_id}/analyze-ai")
+async def analyze_video_with_ai(
+    task_id: int,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db)
+):
+    """
+    触发完整的AI视频分析任务
+    - 使用EnhancedVideoProcessor进行完整的AI分析
+    - 包括：YOLOv8检测 + DeepSORT跟踪 + 动作识别 + T5解说生成
+    - 返回AI分析结果
+    """
+    try:
+        print(f"🤖 收到AI视频分析请求，任务ID: {task_id}")
+        
+        # 1. 验证任务是否存在
+        task = db.query(VideoTask).filter(VideoTask.id == task_id).first()
+        
+        if not task:
+            raise HTTPException(status_code=404, detail=f"任务 {task_id} 不存在")
+        
+        # 2. 检查任务状态
+        if task.status == "processing" or task.status == "ai_processing":
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "message": "任务已在处理中",
+                    "task_id": task_id,
+                    "status": task.status,
+                    "progress": task.progress
+                }
+            )
+        
+        if task.status == "completed":
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "message": "任务已完成",
+                    "task_id": task_id,
+                    "status": task.status,
+                    "progress": task.progress
+                }
+            )
+        
+        # 3. 更新任务状态为"ai_processing"
+        task.status = "ai_processing"
+        task.started_at = datetime.now()
+        task.progress = 10.0  # 开始处理
+        db.commit()
+        
+        # 4. 添加到后台任务队列（使用AI处理版本）
+        background_tasks.add_task(
+            process_video_with_ai_background,
+            task_id=task_id,
+            video_path=task.original_path,  # 从数据库获取视频路径
+            db=db
+        )
+        
+        print(f"✅ AI分析任务已加入后台队列，任务ID: {task_id}")
+        
+        # 5. 立即返回响应
+        return JSONResponse(
+            status_code=202,  # 202 Accepted
+            content={
+                "message": "AI视频分析已开始",
+                "task_id": task_id,
+                "status": "ai_processing",
+                "progress": 10.0,
+                "note": "AI处理将在后台进行，包括动作识别和解说生成，请稍后查询进度",
+                "ai_features": [
+                    "YOLOv8目标检测",
+                    "DeepSORT目标跟踪",
+                    "EnhancedBasketballLSTM动作识别",
+                    "T5-small解说生成"
+                ]
+            }
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"❌ AI分析请求失败: {e}")
+        raise HTTPException(status_code=500, detail=f"AI分析请求失败: {str(e)}")
+
 async def process_video_background(
     task_id: int,
     video_path: str,
@@ -467,3 +554,270 @@ async def test_endpoint():
         },
         media_type="application/json; charset=utf-8"
     )
+
+async def process_video_with_ai_background(
+    task_id: int,
+    video_path: str,
+    db: Session
+):
+    """
+    后台处理视频的完整AI分析流程（增强版）
+    1. 加载视频信息
+    2. YOLOv8目标检测
+    3. DeepSORT目标跟踪
+    4. EnhancedBasketballLSTM动作识别
+    5. T5解说生成
+    6. 保存所有结果到数据库
+    """
+    try:
+        print(f"🎬 开始AI处理任务 {task_id}, 视频路径: {video_path}")
+        
+        # 步骤1：更新任务状态为 "ai_processing"
+        task = db.query(VideoTask).filter(VideoTask.id == task_id).first()
+        if not task:
+            print(f"❌ 任务 {task_id} 不存在")
+            return
+        
+        task.status = "ai_processing"
+        task.updated_at = datetime.now()
+        db.commit()
+        print(f"✅ 任务状态更新为: ai_processing")
+        
+        # 步骤2：初始化EnhancedVideoProcessor
+        print(f"🔧 初始化EnhancedVideoProcessor...")
+        try:
+            from ..core.processors.enhanced_video_processor import EnhancedVideoProcessor
+            
+            processor = EnhancedVideoProcessor(
+                use_detection=True,
+                use_tracking=True,
+                use_action_recognition=True,
+                use_nlp_generation=True,
+                sequence_length=8
+            )
+            print(f"✅ EnhancedVideoProcessor初始化成功")
+        except Exception as e:
+            print(f"❌ EnhancedVideoProcessor初始化失败: {e}")
+            # 回退到普通VideoProcessor
+            from backend.app.core.processors.video_processor import VideoProcessor
+            processor = VideoProcessor(use_detection=True, use_tracking=True)
+            print(f"⚠️  回退到普通VideoProcessor")
+        
+        # 步骤3：执行完整的AI分析流水线
+        print(f"🤖 开始AI视频分析流水线...")
+        start_time = time.time()
+        
+        try:
+            # 使用process_video_with_ai方法
+            if hasattr(processor, 'process_video_with_ai'):
+                print(f"🚀 调用process_video_with_ai...")
+                # 获取或创建 video_analysis 记录
+                from backend.app.models.video_models import VideoAnalysis
+                # 使用已有的 get_db 依赖
+                db_gen = get_db()
+                db = next(db_gen)
+                try:
+                    # 先检查是否已存在
+                    existing_analysis = db.query(VideoAnalysis).filter(VideoAnalysis.task_id == task_id).first()
+                    
+                    if existing_analysis:
+                        # 使用已有的
+                        analysis_id = existing_analysis.id
+                        logger.info(f"✅ 使用已存在的VideoAnalysis记录，ID: {analysis_id}")
+                    else:
+                        # 创建新记录
+                        new_analysis = VideoAnalysis(task_id=task_id)
+                        db.add(new_analysis)
+                        db.commit()
+                        db.refresh(new_analysis)
+                        analysis_id = new_analysis.id
+                        logger.info(f"✅ 创建VideoAnalysis记录，ID: {analysis_id}")
+                finally:
+                    db.close()
+
+                # 使用增强版处理器（带 analysis_id）
+                analysis_results = processor.process_video_with_ai(
+                    video_path=video_path,
+                    video_task_id=task_id,
+                    analysis_id=analysis_id,  # 必须传入！
+                    interval=30,
+                    max_frames=100,
+                    confidence_threshold=0.5,
+                    output_dir=None
+                )
+            else:
+                # 回退到普通处理
+                print(f"⚠️  EnhancedVideoProcessor没有process_video_with_ai方法，使用普通处理")
+                analysis_results = processor.process_video_with_tracking(
+                    video_path=video_path,
+                    video_task_id=task_id,
+                    interval=30,
+                    max_frames=100,
+                    confidence_threshold=0.5
+                )
+                # 添加空的AI分析结果
+                analysis_results["ai_analysis"] = {
+                    "action_recognition": [],
+                    "commentary": "EnhancedVideoProcessor不可用，仅进行基础分析",
+                    "basketball_actions_detected": 0
+                }
+            
+            processing_time = time.time() - start_time
+            print(f"✅ AI分析完成，耗时: {processing_time:.2f}秒")
+            
+        except Exception as e:
+            print(f"❌ AI分析失败: {e}")
+            import traceback
+            traceback.print_exc()
+            # 创建错误结果
+            analysis_results = {
+                "video_task_id": task_id,
+                "video_path": video_path,
+                "error": str(e),
+                "ai_analysis": {
+                    "error": str(e),
+                    "commentary": f"AI分析失败: {str(e)}"
+                }
+            }
+            processing_time = time.time() - start_time
+        
+        # 步骤4：获取视频基本信息（用于数据库记录）
+        video_info = {}
+        try:
+            video_info = processor.get_video_info(video_path)
+            print(f"📊 视频信息: {video_info.get('duration_seconds', 0):.2f}秒, {video_info.get('fps', 0):.2f} FPS")
+        except Exception as e:
+            print(f"⚠️  获取视频信息失败: {e}")
+            video_info = {
+                "duration_seconds": 0,
+                "fps": 0,
+                "width": 0,
+                "height": 0,
+                "total_frames": 0
+            }
+        
+        # 步骤5：创建或更新VideoAnalysis记录
+        print(f"💾 保存分析结果到数据库...")
+        
+            # 保存分析结果到数据库
+        # 保存分析结果到数据库
+        try:
+            # 获取或创建analysis记录
+            existing_analysis = db.query(VideoAnalysis).filter(VideoAnalysis.task_id == task_id).first()
+            if not existing_analysis:
+                existing_analysis = VideoAnalysis(task_id=task_id)
+                db.add(existing_analysis)
+                db.commit()
+                db.refresh(existing_analysis)
+            
+            # 更新分析结果
+            analysis = existing_analysis
+            analysis.total_frames_analyzed = analysis_results.get('total_frames_analyzed', 0)
+            analysis.total_players_detected = analysis_results.get('total_players_detected', 0)
+            analysis.total_events_detected = analysis_results.get('total_events_detected', 0)
+            
+            # 获取解说文本
+            commentary = analysis_results.get('commentary', '')
+            basketball_actions = analysis_results.get('basketball_actions_detected', 0)
+            
+            # 如果commentary为空但有篮球动作，生成解说文本
+            if not commentary and basketball_actions > 0:
+                analysis.commentary = f"🏀 检测到 {basketball_actions} 个篮球动作"
+            else:
+                analysis.commentary = commentary
+            
+            analysis.video_duration = video_info.get('duration_seconds', 0)
+            analysis.video_fps = video_info.get('fps', 0)
+            analysis.resolution = f"{video_info.get('width', 0)}x{video_info.get('height', 0)}"
+            analysis.total_frames = video_info.get('total_frames', 0)
+            analysis.frames_extracted = analysis_results.get('processed_frames', 0)
+            analysis.processing_time = processing_time
+            analysis.analysis_status = "completed"
+            
+            db.commit()
+            print(f"✅ 分析结果已保存，ID: {analysis.id}")
+            # 更新分析结果字段
+            analysis.total_frames_analyzed = analysis_results.get('processed_frames', 0)
+            analysis.total_players_detected = analysis_results.get('tracked_objects', 0)
+            analysis.total_events_detected = analysis_results.get('ai_analysis', {}).get('basketball_actions_detected', 0)
+            analysis.processing_time = processing_time
+            
+            # 保存AI分析结果
+            ai_analysis = analysis_results.get('ai_analysis', {})
+            if ai_analysis:
+                # 保存动作识别结果
+                action_recognition = ai_analysis.get('action_recognition', [])
+                if action_recognition:
+                    analysis.action_recognition_data = {
+                        "actions": action_recognition,
+                        "total_actions": len(action_recognition),
+                        "basketball_actions": ai_analysis.get('basketball_actions_detected', 0)
+                    }
+                
+                # 保存解说文本
+                commentary = ai_analysis.get('commentary', '')
+                if commentary:
+                    task.commentary = commentary
+                    print(f"📝 保存解说文本: {commentary[:100]}...")
+            
+            analysis.completed_at = datetime.now()
+            analysis.analysis_status = "completed"
+            
+            # 提交到数据库
+            db.commit()
+            print(f"✅ 分析记录保存成功")
+            
+        except Exception as e:
+            print(f"❌ 数据库保存失败: {e}")
+            import traceback
+            traceback.print_exc()
+            # 尝试回滚
+            try:
+                db.rollback()
+            except:
+                pass
+        
+        # 步骤6：更新VideoTask状态
+        try:
+            task = db.query(VideoTask).filter(VideoTask.id == task_id).first()
+            if task:
+                task.status = "completed"
+                task.processing_time = processing_time
+                task.updated_at = datetime.now()
+                task.completed_at = datetime.now()
+                
+                # 保存AI分析摘要
+                ai_summary = {
+                    "has_ai_analysis": "ai_analysis" in analysis_results,
+                    "basketball_actions": analysis_results.get('ai_analysis', {}).get('basketball_actions_detected', 0),
+                    "has_commentary": bool(analysis_results.get('ai_analysis', {}).get('commentary', ''))
+                }
+                task.ai_analysis_summary = ai_summary
+                
+                db.commit()
+                print(f"✅ 任务状态更新为: completed")
+                print(f"🎉 AI分析任务 {task_id} 完成!")
+                print(f"⏱️  总处理时间: {processing_time:.2f}秒")
+                #print(f"🏀 篮球动作检测: {ai_summary['basketball_actions']}")
+                if ai_summary['has_commentary']:
+                    commentary_preview = analysis_results.get('ai_analysis', {}).get('commentary', '')[:50]
+                    print(f"📝 解说预览: {commentary_preview}...")
+        except Exception as e:
+            print(f"⚠️  任务状态更新失败: {e}")
+        
+    except Exception as e:
+        print(f"❌ AI处理任务 {task_id} 整体失败: {e}")
+        import traceback
+        traceback.print_exc()
+        
+        # 更新任务状态为 "failed"
+        try:
+            task = db.query(VideoTask).filter(VideoTask.id == task_id).first()
+            if task:
+                task.status = "failed"
+                task.error_message = str(e)
+                task.updated_at = datetime.now()
+                db.commit()
+                print(f"⚠️  任务状态更新为: failed")
+        except:
+            pass

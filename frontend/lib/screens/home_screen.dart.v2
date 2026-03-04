@@ -1,0 +1,316 @@
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  bool _isProcessing = false;
+  String _resultText = '';
+  String _commentaryText = '';
+
+  Future<void> _uploadAndAnalyzeVideo() async {
+    // 这里先暂时保持模拟，下一步我们再实现真实文件上传
+    setState(() {
+      _isProcessing = true;
+      _resultText = '';
+      _commentaryText = '';
+    });
+
+    try {
+      // TODO: 实现真实文件上传
+      // 暂时保持2秒延迟模拟
+      await Future.delayed(const Duration(seconds: 2));
+
+      // 测试API连接
+      final response = await http.get(Uri.parse('http://localhost:8000/docs'));
+
+      if (response.statusCode == 200) {
+        setState(() {
+          _isProcessing = false;
+          _resultText = '✅ API连接成功！\n后端运行正常 (端口:8000)';
+          _commentaryText = '准备实现视频上传和AI分析...';
+        });
+      } else {
+        setState(() {
+          _isProcessing = false;
+          _resultText = '⚠️ API连接异常\n状态码: ${response.statusCode}';
+          _commentaryText = '请检查后端服务器是否运行';
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _isProcessing = false;
+        _resultText = '❌ 连接失败\n错误: ${e.toString()}';
+        _commentaryText = '无法连接到后端服务器';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('🏀 体育解说AI'),
+        centerTitle: true,
+        elevation: 2,
+        backgroundColor: Colors.blue[700],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 标题区域
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.blue[50],
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.sports_basketball,
+                    size: 60,
+                    color: Colors.blue,
+                  ),
+                  const SizedBox(height: 15),
+                  Text(
+                    '篮球比赛AI解说系统',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue[900],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '上传篮球视频，获取专业AI实时解说',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.blue[700],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
+            // 视频上传区域
+            Container(
+              padding: const EdgeInsets.all(25),
+              decoration: BoxDecoration(
+                color: Colors.grey[50],
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.grey[300]!),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.video_library,
+                    size: 70,
+                    color: Colors.grey[500],
+                  ),
+                  const SizedBox(height: 15),
+                  Text(
+                    '点击上传篮球比赛视频',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.grey[700],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '支持格式: MP4, MOV, AVI\n建议时长: 10-30秒',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey[600],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      // 暂时使用测试按钮
+                      _uploadAndAnalyzeVideo();
+                    },
+                    icon: const Icon(Icons.cloud_upload),
+                    label: const Text('选择视频文件'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 30,
+                        vertical: 15,
+                      ),
+                      backgroundColor: Colors.blue[600],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
+            // AI分析按钮
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.green[50],
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Column(
+                children: [
+                  const Icon(
+                    Icons.psychology,
+                    size: 50,
+                    color: Colors.green,
+                  ),
+                  const SizedBox(height: 15),
+                  ElevatedButton.icon(
+                    onPressed: _isProcessing ? null : _uploadAndAnalyzeVideo,
+                    icon: _isProcessing
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          )
+                        : const Icon(Icons.play_arrow),
+                    label: Text(
+                      _isProcessing ? 'AI分析中...' : '开始AI分析',
+                      style: const TextStyle(fontSize: 18),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 40,
+                        vertical: 18,
+                      ),
+                      backgroundColor:
+                          _isProcessing ? Colors.grey : Colors.green[700],
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '点击开始完整AI分析流水线\nYOLOv8检测 → 动作识别 → AI解说生成',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.green[800],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 30),
+
+            // 结果显示区域
+            if (_resultText.isNotEmpty || _commentaryText.isNotEmpty)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.blueGrey[50],
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: Colors.blueGrey[200]!),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.analytics,
+                          color: Colors.blueGrey[700],
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          '分析结果',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blueGrey[800],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 15),
+                    if (_resultText.isNotEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(15),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          _resultText,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            height: 1.5,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 20),
+                    if (_commentaryText.isNotEmpty)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.mic,
+                                color: Colors.orange[700],
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'AI解说',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.orange[800],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(15),
+                            decoration: BoxDecoration(
+                              color: Colors.orange[50],
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              _commentaryText,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontStyle: FontStyle.italic,
+                                color: Colors.orange[900],
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

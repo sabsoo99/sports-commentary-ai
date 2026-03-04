@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sports-ai-mysql
+    environment:
+      MYSQL_DATABASE: sports_ai
+      MYSQL_USER: sports_user
+      MYSQL_PASSWORD: Sports_ai2025!
+      MYSQL_ROOT_PASSWORD: root123456
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - sports-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 10s
+      retries: 5
+
+  backend:
+    build: .
+    container_name: sports-ai-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/data/uploads:/app/backend/data/uploads
+      - ./backend/app/core/models:/app/backend/app/core/models
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      - DATABASE_URL=mysql+pymysql://sports_user:Sports_ai2025!@mysql/sports_ai
+    networks:
+      - sports-network
+    command: >
+      sh -c "
+        sleep 10 &&
+        uvicorn app.main:app --host 0.0.0.0 --port 8000
+      "
+
+volumes:
+  mysql_data:
+
+networks:
+  sports-network:
+    driver: bridge
+    

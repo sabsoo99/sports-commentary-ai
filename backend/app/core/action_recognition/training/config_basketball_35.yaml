@@ -1,0 +1,35 @@
+# UCF101训练配置（CPU优化版）
+dataset:
+  name: "UCF101"
+  root_dir: "data/basketball_finetune"
+  classes_file: "data/basketball_index/classInd_2class.txt"
+
+  # CPU优化参数
+  cpu_clip_length: 8 # 更短的clip长度
+  cpu_frame_size: [64, 64] # 更小的帧尺寸
+  num_classes: 2
+
+model:
+  name: "EnhancedBasketballLSTM"
+  hidden_size: 64 # 减小隐藏层大小
+  num_layers: 1
+  dropout: 0.3
+  bidirectional: true
+  feature_size: 256 # 减小特征维度
+
+training:
+  # CPU优化参数
+  cpu_batch_size: 4 # 更小的batch size
+  num_epochs: 10 # 先训练10个epoch
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+
+  # 保存设置
+  save_dir: "app/core/action_recognition/models/basketball_35"
+  save_frequency: 2 # 更频繁的保存
+
+# 篮球特定配置
+basketball_focus:
+  enable_focus_training: true
+  basketball_class_indices: [7, 8] # Basketball, BasketballDunk
+  basketball_weight: 2.0

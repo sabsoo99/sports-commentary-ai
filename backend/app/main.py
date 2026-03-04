@@ -59,14 +59,28 @@ async def force_utf8_charset(request, call_next):
     return response
 
 # 现在导入路由器和数据库（在app创建之后）
-try:
-    from backend.app.api.endpoints import router
-    # 包含API路由
-    app.include_router(router, prefix="/api/v1")
-    print("✅ 路由器导入成功")
-except ImportError as e:
-    print(f"⚠️ 路由器导入失败: {e}")
+import sys
+import os
 
+# 强制导入路由器，忽略所有错误
+try:
+    # 尝试第一种导入路径
+    from backend.app.api.endpoints import router
+    app.include_router(router, prefix="/api/v1")
+    print("✅ 路由器导入成功（路径1）")
+except:
+    try:
+        # 尝试第二种导入路径
+        from app.api.endpoints import router
+        app.include_router(router, prefix="/api/v1")
+        print("✅ 路由器导入成功（路径2）")
+    except Exception as e:
+        print(f"⚠️ 路由器导入失败，但继续启动: {e}")
+        # 创建空路由器以避免崩溃
+        from fastapi import APIRouter
+        router = APIRouter()
+        app.include_router(router, prefix="/api/v1")
+        
 # 导入数据库
 try:
     from backend.app.database import Base, engine
